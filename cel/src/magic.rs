@@ -20,16 +20,9 @@ impl_conversions!(
 
 #[cfg(feature = "datetime")]
 impl_conversions!(
-    time::Duration => Value::Duration as CelDuration,
-    crate::datetime::Timestamp => Value::Timestamp as CelTimestamp,
+    crate::Duration => Value::Duration as CelDuration,
+    crate::Timestamp => Value::Timestamp as CelTimestamp,
 );
-
-#[cfg(feature = "datetime")]
-impl From<time::OffsetDateTime> for Value {
-    fn from(value: time::OffsetDateTime) -> Self {
-        Value::Timestamp(value.into())
-    }
-}
 
 impl From<i32> for Value {
     fn from(value: i32) -> Self {
@@ -120,16 +113,16 @@ impl FromVal for Arc<Vec<u8>> {
 }
 
 #[cfg(feature = "datetime")]
-impl FromVal for time::Duration {
+impl FromVal for crate::Duration {
     fn from_val(value: &dyn Val) -> Result<Self, ExecutionError> {
-        Ok(*downcast_or_unexpected::<CelDuration>(value, "time::Duration")?.inner())
+        Ok(*downcast_or_unexpected::<CelDuration>(value, "cel::Duration")?.inner())
     }
 }
 
 #[cfg(feature = "datetime")]
-impl FromVal for crate::datetime::Timestamp {
+impl FromVal for crate::Timestamp {
     fn from_val(value: &dyn Val) -> Result<Self, ExecutionError> {
-        Ok(*downcast_or_unexpected::<CelTimestamp>(value, "cel::datetime::Timestamp")?.inner())
+        Ok(*downcast_or_unexpected::<CelTimestamp>(value, "cel::Timestamp")?.inner())
     }
 }
 

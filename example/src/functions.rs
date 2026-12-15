@@ -1,9 +1,9 @@
 #![allow(clippy::too_many_arguments)]
-use cel::datetime::Timestamp;
 use cel::extractors::This;
-use cel::{Context, Env, ExecutionError, FunctionContext, ResolveResult, Value};
+use cel::{
+    Context, Duration, Env, ExecutionError, FunctionContext, ResolveResult, Timestamp, Value,
+};
 use std::sync::Arc;
-use time::Duration;
 
 fn main() {
     let env = Arc::new(Env::stdlib());
@@ -65,5 +65,5 @@ fn primitives(
     _h: Timestamp,
     _i: Arc<Vec<Value>>,
 ) -> Duration {
-    Duration::ZERO
+    Duration::new(0, 0).unwrap()
 }

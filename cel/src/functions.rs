@@ -146,30 +146,7 @@ mod tests {
 
     #[cfg(feature = "datetime")]
     fn assert_time_error(input: &(&str, &str, &str)) {
-        let error = test_script(input.1, None).expect_err(input.0);
-        if input.2.starts_with("Overflow from binary operator") {
-            match error {
-                crate::ExecutionError::Overflow(op, _, _) => assert!(
-                    input
-                        .2
-                        .starts_with(&format!("Overflow from binary operator '{op}'")),
-                    "{}: {op}",
-                    input.0
-                ),
-                other => panic!("{}: {other}", input.0),
-            }
-        } else if input.0 == "timestamp out of range" {
-            assert!(
-                matches!(
-                    error,
-                    crate::ExecutionError::FunctionError { ref function, .. } if function == "timestamp"
-                ),
-                "{}: {error}",
-                input.0
-            );
-        } else {
-            assert_eq!(error.to_string(), input.2, "{}", input.0);
-        }
+        assert_error(input);
     }
 
     #[test]
@@ -531,12 +508,12 @@ mod tests {
             (
                 "timestamp out of range",
                 "timestamp('0000-01-00T00:00:00Z')",
-                "Error executing function 'timestamp': input is out of range",
+                "Error executing function 'timestamp': day must be in the range 1..=31 for the given month and year",
             ),
             (
                 "timestamp out of range",
                 "timestamp('9999-12-32T23:59:59.999999999Z')",
-                "Error executing function 'timestamp': input is out of range",
+                "Error executing function 'timestamp': day must be in the range 1..=31 for the given month and year",
             ),
             (
                 "timestamp from_string under range",
@@ -556,17 +533,17 @@ mod tests {
             (
                 "timestamp overflow",
                 "timestamp('9999-12-31T23:59:59Z') + duration('1s')",
-                "Overflow from binary operator 'add': Timestamp(9999-12-31T23:59:59+00:00), Duration(TimeDelta { secs: 1, nanos: 0 })",
+                "Overflow from binary operator 'add': Timestamp(9999-12-31T23:59:59Z), Duration(Duration { seconds: 1, nanos: 0 })",
             ),
             (
                 "timestamp underflow",
                 "timestamp('0001-01-01T00:00:00Z') - duration('1s')",
-                "Overflow from binary operator 'sub': Timestamp(0001-01-01T00:00:00+00:00), Duration(TimeDelta { secs: 1, nanos: 0 })",
+                "Overflow from binary operator 'sub': Timestamp(0001-01-01T00:00:00Z), Duration(Duration { seconds: 1, nanos: 0 })",
             ),
             (
                 "timestamp underflow",
                 "timestamp('0001-01-01T00:00:00Z') + duration('-1s')",
-                "Overflow from binary operator 'add': Timestamp(0001-01-01T00:00:00+00:00), Duration(TimeDelta { secs: -1, nanos: 0 })",
+                "Overflow from binary operator 'add': Timestamp(0001-01-01T00:00:00Z), Duration(Duration { seconds: -1, nanos: 0 })",
             ),
         ]
         .iter()
@@ -657,42 +634,42 @@ mod tests {
             (
                 "duration add over range",
                 "duration('200000000000s') + duration('200000000000s')",
-                "Overflow from binary operator 'add': Duration(TimeDelta { secs: 200000000000, nanos: 0 }), Duration(TimeDelta { secs: 200000000000, nanos: 0 })",
+                "Overflow from binary operator 'add': Duration(Duration { seconds: 200000000000, nanos: 0 }), Duration(Duration { seconds: 200000000000, nanos: 0 })",
             ),
             (
                 "duration add under range",
                 "duration('-200000000000s') + duration('-200000000000s')",
-                "Overflow from binary operator 'add': Duration(TimeDelta { secs: -200000000000, nanos: 0 }), Duration(TimeDelta { secs: -200000000000, nanos: 0 })",
+                "Overflow from binary operator 'add': Duration(Duration { seconds: -200000000000, nanos: 0 }), Duration(Duration { seconds: -200000000000, nanos: 0 })",
             ),
             (
                 "duration sub over range",
                 "duration('200000000000s') - duration('-200000000000s')",
-                "Overflow from binary operator 'sub': Duration(TimeDelta { secs: 200000000000, nanos: 0 }), Duration(TimeDelta { secs: -200000000000, nanos: 0 })",
+                "Overflow from binary operator 'sub': Duration(Duration { seconds: 200000000000, nanos: 0 }), Duration(Duration { seconds: -200000000000, nanos: 0 })",
             ),
             (
                 "duration sub under range",
                 "duration('-200000000000s') - duration('200000000000s')",
-                "Overflow from binary operator 'sub': Duration(TimeDelta { secs: -200000000000, nanos: 0 }), Duration(TimeDelta { secs: 200000000000, nanos: 0 })",
+                "Overflow from binary operator 'sub': Duration(Duration { seconds: -200000000000, nanos: 0 }), Duration(Duration { seconds: 200000000000, nanos: 0 })",
             ),
             (
                 "duration add nanos over range",
                 "duration('315576000000s999999999ns') + duration('1ns')",
-                "Overflow from binary operator 'add': Duration(TimeDelta { secs: 315576000000, nanos: 999999999 }), Duration(TimeDelta { secs: 0, nanos: 1 })",
+                "Overflow from binary operator 'add': Duration(Duration { seconds: 315576000000, nanos: 999999999 }), Duration(Duration { seconds: 0, nanos: 1 })",
             ),
             (
                 "duration add nanos under range",
                 "duration('-315576000000s999999999ns') + duration('-1ns')",
-                "Overflow from binary operator 'add': Duration(TimeDelta { secs: -315576000001, nanos: 1 }), Duration(TimeDelta { secs: -1, nanos: 999999999 })",
+                "Overflow from binary operator 'add': Duration(Duration { seconds: -315576000000, nanos: -999999999 }), Duration(Duration { seconds: 0, nanos: -1 })",
             ),
             (
                 "duration sub nanos over range",
                 "duration('315576000000s999999999ns') - duration('-1ns')",
-                "Overflow from binary operator 'sub': Duration(TimeDelta { secs: 315576000000, nanos: 999999999 }), Duration(TimeDelta { secs: -1, nanos: 999999999 })",
+                "Overflow from binary operator 'sub': Duration(Duration { seconds: 315576000000, nanos: 999999999 }), Duration(Duration { seconds: 0, nanos: -1 })",
             ),
             (
                 "duration sub nanos under range",
                 "duration('-315576000000s999999999ns') - duration('1ns')",
-                "Overflow from binary operator 'sub': Duration(TimeDelta { secs: -315576000001, nanos: 1 }), Duration(TimeDelta { secs: 0, nanos: 1 })",
+                "Overflow from binary operator 'sub': Duration(Duration { seconds: -315576000000, nanos: -999999999 }), Duration(Duration { seconds: 0, nanos: 1 })",
             ),
         ]
         .iter()
@@ -703,7 +680,7 @@ mod tests {
     #[test]
     fn test_timestamp_variable() {
         let mut context = Context::default();
-        let ts: crate::datetime::Timestamp = "2023-05-29T00:00:00Z".parse().unwrap();
+        let ts: crate::Timestamp = "2023-05-29T00:00:00Z".parse().unwrap();
         context
             .add_variable("ts", crate::Value::Timestamp(ts))
             .unwrap();
@@ -736,7 +713,7 @@ mod tests {
             ),
             (
                 "timestamp string with a leap second",
-                "string(timestamp('1998-12-31T23:59:60.25Z')) == '1998-12-31T23:59:60.25Z'",
+                "string(timestamp('1998-12-31T23:59:60.25Z')) == '1999-01-01T00:00:00.25Z'",
             ),
         ]
         .iter()

@@ -41,6 +41,7 @@ jobs:
           cargo test -p cel --verbose --features json
           cargo test -p cel --verbose --features regex
           cargo test -p cel --verbose --features datetime
+          cargo test -p cel --verbose --features chrono,time
   conformance:
     name: Conformance
     runs-on: ubuntu-latest

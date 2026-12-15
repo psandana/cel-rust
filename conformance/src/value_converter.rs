@@ -88,35 +88,18 @@ pub(super) fn proto_value_to_cel_value(
 /// The `google.protobuf.Duration` `duration` as a CEL `duration`: its `nanos`
 /// have the sign of its `seconds`, or are the whole duration.
 fn duration_value(duration: prost_types::Duration) -> Result<CelValue, ConversionError> {
-    if !(-315_576_000_000..=315_576_000_000).contains(&duration.seconds)
-        || !(-999_999_999..=999_999_999).contains(&duration.nanos)
-        || (duration.seconds > 0 && duration.nanos < 0)
-        || (duration.seconds < 0 && duration.nanos > 0)
-    {
-        return Err(ConversionError::Unsupported(format!(
-            "duration {duration:?}"
-        )));
-    }
-    Ok(CelValue::Duration(time::Duration::new(
-        duration.seconds,
-        duration.nanos,
-    )))
+    cel::Duration::new(duration.seconds, duration.nanos)
+        .map(CelValue::Duration)
+        .map_err(|_| ConversionError::Unsupported(format!("duration {duration:?}")))
 }
 
 /// The `google.protobuf.Timestamp` `timestamp` as a CEL `timestamp`, in UTC.
 fn timestamp_value(timestamp: prost_types::Timestamp) -> Result<CelValue, ConversionError> {
-    if !(-62_135_596_800..=253_402_300_799).contains(&timestamp.seconds)
-        || !(0..=999_999_999).contains(&timestamp.nanos)
-    {
-        return Err(ConversionError::Unsupported(format!(
-            "timestamp {timestamp:?}"
-        )));
-    }
-    let nanos = i128::from(timestamp.seconds) * 1_000_000_000 + i128::from(timestamp.nanos);
-    time::OffsetDateTime::from_unix_timestamp_nanos(nanos)
-        .ok()
-        .map(|utc| CelValue::Timestamp(utc.into()))
-        .ok_or_else(|| ConversionError::Unsupported(format!("timestamp {timestamp:?}")))
+    let nanos = u32::try_from(timestamp.nanos)
+        .map_err(|_| ConversionError::Unsupported(format!("timestamp {timestamp:?}")))?;
+    cel::Timestamp::new(timestamp.seconds, nanos)
+        .map(CelValue::Timestamp)
+        .map_err(|_| ConversionError::Unsupported(format!("timestamp {timestamp:?}")))
 }
 
 /// The name of the message type `any` holds: its `type_url` past the last `/`.
@@ -275,14 +258,17 @@ mod tests {
     #[test]
     fn a_duration_takes_the_sign_of_its_seconds_and_nanos() {
         for (seconds, nanos, expected) in [
-            (1, 500_000_000, time::Duration::milliseconds(1_500)),
-            (-1, -500_000_000, time::Duration::milliseconds(-1_500)),
-            (0, -1, time::Duration::nanoseconds(-1)),
+            (1, 500_000_000, cel::Duration::new(1, 500_000_000).unwrap()),
+            (
+                -1,
+                -500_000_000,
+                cel::Duration::new(-1, -500_000_000).unwrap(),
+            ),
+            (0, -1, cel::Duration::new(0, -1).unwrap()),
             (
                 -315_576_000_000,
                 -999_999_999,
-                time::Duration::seconds(-315_576_000_000)
-                    - time::Duration::nanoseconds(999_999_999),
+                cel::Duration::new(-315_576_000_000, -999_999_999).unwrap(),
             ),
         ] {
             let duration = prost_types::Duration { seconds, nanos };
@@ -299,7 +285,7 @@ mod tests {
             seconds: 253_402_300_799,
             nanos: 999_999_999,
         };
-        let expected: cel::datetime::Timestamp = "9999-12-31T23:59:59.999999999Z".parse().unwrap();
+        let expected: cel::Timestamp = "9999-12-31T23:59:59.999999999Z".parse().unwrap();
         assert!(matches!(timestamp_value(timestamp), Ok(Value::Timestamp(t)) if t == expected));
 
         let timestamp = prost_types::Timestamp {

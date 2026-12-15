@@ -26,7 +26,7 @@ fn nanos(d: &time::Duration) -> i128 {
 }
 
 /// A CEL `google.protobuf.Duration`, of type
-/// [`DURATION_TYPE`](super::DURATION_TYPE): a [`time::Duration`].
+/// [`DURATION_TYPE`](super::DURATION_TYPE).
 ///
 /// It adds to and subtracts from another `duration`, and adds to a
 /// `timestamp`. A `duration` is limited to the range of
@@ -34,22 +34,22 @@ fn nanos(d: &time::Duration) -> i128 {
 /// `315576000000.999999999s`, so an operation whose result is past it fails.
 /// It only compares, and is only equal, to another `duration`.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Duration(time::Duration);
+pub struct Duration(crate::Duration);
 
 impl Duration {
-    /// The [`time::Duration`].
-    pub fn into_inner(self) -> time::Duration {
+    /// Returns the underlying CEL duration.
+    pub fn into_inner(self) -> crate::Duration {
         self.0
     }
 
-    /// A reference to the [`time::Duration`].
-    pub fn inner(&self) -> &time::Duration {
+    /// A reference to the underlying CEL duration.
+    pub fn inner(&self) -> &crate::Duration {
         &self.0
     }
 }
 
 impl Deref for Duration {
-    type Target = time::Duration;
+    type Target = crate::Duration;
 
     fn deref(&self) -> &Self::Target {
         &self.0
@@ -121,9 +121,6 @@ impl Adder for Duration {
                 )
             };
             let result = self.0.checked_add(rhs.0).ok_or_else(overflow)?;
-            if out_of_range(&result) {
-                return Err(overflow());
-            }
             Ok(CowVal::owned(Duration(result)))
         } else if let Some(rhs) = rhs.downcast_ref::<CelTimestamp>() {
             // duration + timestamp commutes; reuse the timestamp range checks,
@@ -168,9 +165,6 @@ impl Subtractor for Duration {
                 )
             };
             let result = self.0.checked_sub(rhs.0).ok_or_else(overflow)?;
-            if out_of_range(&result) {
-                return Err(overflow());
-            }
             Ok(CowVal::owned(Duration(result)))
         } else {
             Err(ExecutionError::unsupported_binary_operator(
@@ -182,23 +176,23 @@ impl Subtractor for Duration {
 
 impl Zeroer for Duration {
     fn is_zero_value(&self) -> bool {
-        self.0.is_zero()
+        self.0.seconds() == 0 && self.0.nanos() == 0
     }
 }
 
-impl From<time::Duration> for Duration {
-    fn from(duration: time::Duration) -> Self {
+impl From<crate::Duration> for Duration {
+    fn from(duration: crate::Duration) -> Self {
         Self(duration)
     }
 }
 
-impl From<Duration> for time::Duration {
+impl From<Duration> for crate::Duration {
     fn from(duration: Duration) -> Self {
         duration.0
     }
 }
 
-impl<'v> TryFrom<Box<dyn Val + 'v>> for time::Duration {
+impl<'v> TryFrom<Box<dyn Val + 'v>> for crate::Duration {
     type Error = Box<dyn Val + 'v>;
 
     fn try_from(value: Box<dyn Val + 'v>) -> Result<Self, Self::Error> {
@@ -209,7 +203,7 @@ impl<'v> TryFrom<Box<dyn Val + 'v>> for time::Duration {
     }
 }
 
-impl<'a, 'v> TryFrom<&'a (dyn Val + 'v)> for &'a time::Duration {
+impl<'a, 'v> TryFrom<&'a (dyn Val + 'v)> for &'a crate::Duration {
     type Error = &'a (dyn Val + 'v);
     fn try_from(value: &'a (dyn Val + 'v)) -> Result<Self, Self::Error> {
         if let Some(d) = value.downcast_ref::<Duration>() {
@@ -220,21 +214,21 @@ impl<'a, 'v> TryFrom<&'a (dyn Val + 'v)> for &'a time::Duration {
 }
 
 fn get_milliseconds(this: &Duration) -> Result<CelInt, ExecutionError> {
-    i64::try_from(this.inner().whole_milliseconds())
+    i64::try_from(this.inner().total_nanos() / 1_000_000)
         .map(CelInt::from)
         .map_err(|_| ExecutionError::function_error("getMilliseconds", "duration out of range"))
 }
 
 fn get_seconds(this: &Duration) -> CelInt {
-    CelInt::from(this.inner().whole_seconds())
+    CelInt::from(this.inner().seconds())
 }
 
 fn get_minutes(this: &Duration) -> CelInt {
-    CelInt::from(this.inner().whole_minutes())
+    CelInt::from(this.inner().seconds() / 60)
 }
 
 fn get_hours(this: &Duration) -> CelInt {
-    CelInt::from(this.inner().whole_hours())
+    CelInt::from(this.inner().seconds() / 3_600)
 }
 
 fn duration_from_string(this: &CelString<'_>) -> Result<Duration, ExecutionError> {
@@ -246,7 +240,9 @@ fn duration_from_string(this: &CelString<'_>) -> Result<Duration, ExecutionError
             "range error parsing duration",
         ));
     }
-    Ok(Duration::from(d))
+    crate::Duration::from_time(d)
+        .map(Duration::from)
+        .map_err(|_| ExecutionError::function_error("duration", "range error parsing duration"))
 }
 
 fn duration_from_duration(this: &Duration) -> Duration {

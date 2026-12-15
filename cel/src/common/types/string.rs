@@ -290,7 +290,9 @@ fn string_from_timestamp(this: &CelTimestamp) -> Result<String<'static>, Executi
 
 #[cfg(feature = "datetime")]
 fn string_from_duration(this: &CelDuration) -> String<'static> {
-    String::from(crate::duration::format_duration_seconds(this.inner()))
+    String::from(crate::duration::format_duration_seconds(
+        &this.inner().as_time(),
+    ))
 }
 
 pub(crate) fn stdlib(env: &mut crate::Env) {

@@ -47,11 +47,11 @@ pub mod runtime;
 pub use runtime::{Deadline, Interrupt, RuntimeOptions};
 
 #[cfg(feature = "datetime")]
-pub mod datetime;
-#[cfg(feature = "datetime")]
 mod duration;
 #[cfg(feature = "datetime")]
-pub use ser::{Duration, Timestamp};
+mod temporal;
+#[cfg(feature = "datetime")]
+pub use temporal::{Duration, RangeError, Timestamp, TimestampParseError};
 
 pub use env::Env;
 pub use extensions::Library;

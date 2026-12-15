@@ -539,9 +539,9 @@ pub enum Value {
     Bytes(Arc<Vec<u8>>),
     Bool(bool),
     #[cfg(feature = "datetime")]
-    Duration(time::Duration),
+    Duration(crate::Duration),
     #[cfg(feature = "datetime")]
-    Timestamp(crate::datetime::Timestamp),
+    Timestamp(crate::Timestamp),
     Opaque(Arc<dyn Opaque>),
     Struct(Arc<CelStruct<'static>>),
     Null,
@@ -642,7 +642,7 @@ impl Value {
             Value::Bytes(v) => v.is_empty(),
             Value::Bool(false) => true,
             #[cfg(feature = "datetime")]
-            Value::Duration(v) => v.is_zero(),
+            Value::Duration(v) => v.seconds() == 0 && v.nanos() == 0,
             Value::Null => true,
             _ => false,
         }
@@ -2459,7 +2459,6 @@ impl ops::Add<Value> for Value {
             #[cfg(feature = "datetime")]
             (Value::Duration(l), Value::Duration(r)) => l
                 .checked_add(r)
-                .filter(|result| !crate::common::types::duration::out_of_range(result))
                 .ok_or_else(|| ExecutionError::Overflow("add", l.into(), r.into()))
                 .map(Value::Duration),
             #[cfg(feature = "datetime")]
@@ -2501,7 +2500,6 @@ impl ops::Sub<Value> for Value {
             #[cfg(feature = "datetime")]
             (Value::Duration(l), Value::Duration(r)) => l
                 .checked_sub(r)
-                .filter(|result| !crate::common::types::duration::out_of_range(result))
                 .ok_or_else(|| ExecutionError::Overflow("sub", l.into(), r.into()))
                 .map(Value::Duration),
             #[cfg(feature = "datetime")]
@@ -2511,11 +2509,7 @@ impl ops::Sub<Value> for Value {
                 let result = l
                     .duration_since(r)
                     .ok_or_else(|| ExecutionError::Overflow("sub", l.into(), r.into()))?;
-                if crate::common::types::duration::out_of_range(&result) {
-                    Err(ExecutionError::Overflow("sub", l.into(), r.into()))
-                } else {
-                    Value::Duration(result).into()
-                }
+                Ok(Value::Duration(result))
             }
             (left, right) => Err(ExecutionError::UnsupportedBinaryOperator(
                 "sub", left, right,
@@ -2629,7 +2623,7 @@ impl TsOp {
 /// the resulting timestamp does not overflow the data type internal limits, as well as the timestamp
 /// limits defined in the cel-spec.
 #[cfg(feature = "datetime")]
-fn checked_op(op: TsOp, lhs: &crate::datetime::Timestamp, rhs: &time::Duration) -> ResolveResult {
+fn checked_op(op: TsOp, lhs: &crate::Timestamp, rhs: &crate::Duration) -> ResolveResult {
     // Add lhs and rhs together, checking for data type overflow
     let result = match op {
         TsOp::Add => lhs.checked_add(*rhs),
@@ -2637,16 +2631,7 @@ fn checked_op(op: TsOp, lhs: &crate::datetime::Timestamp, rhs: &time::Duration) 
     }
     .ok_or_else(|| ExecutionError::Overflow(op.str(), (*lhs).into(), (*rhs).into()))?;
 
-    // Check for cel-spec limits
-    if !crate::common::types::timestamp::in_range(&result) {
-        Err(ExecutionError::Overflow(
-            op.str(),
-            (*lhs).into(),
-            (*rhs).into(),
-        ))
-    } else {
-        Value::Timestamp(result).into()
-    }
+    Value::Timestamp(result).into()
 }
 
 #[cfg(test)]
@@ -2865,8 +2850,8 @@ mod tests {
     #[cfg(feature = "datetime")]
     #[test]
     fn test_datetime_args_extract_correctly() {
-        fn check(d: time::Duration, t: crate::datetime::Timestamp) -> bool {
-            d == time::Duration::seconds(5) && t.as_offset_datetime().unix_timestamp() == 0
+        fn check(d: crate::Duration, t: crate::Timestamp) -> bool {
+            d == crate::Duration::new(5, 0).unwrap() && t.seconds() == 0
         }
 
         let mut ctx = Context::default();
@@ -2875,6 +2860,66 @@ mod tests {
         let program =
             Program::compile("check(duration('5s'), timestamp('1970-01-01T00:00:00Z'))").unwrap();
         assert_eq!(program.execute(&ctx), Ok(true.into()));
+    }
+
+    #[cfg(feature = "datetime")]
+    #[test]
+    fn value_duration_arithmetic_checks_nanosecond_boundaries() {
+        let max = Value::Duration(crate::Duration::new(315_576_000_000, 999_999_999).unwrap());
+        let min = Value::Duration(crate::Duration::new(-315_576_000_000, -999_999_999).unwrap());
+        let one = Value::Duration(crate::Duration::new(0, 1).unwrap());
+        let neg = Value::Duration(crate::Duration::new(0, -1).unwrap());
+        assert_eq!(
+            max.clone() + one.clone(),
+            Err(ExecutionError::Overflow("add", max.clone(), one.clone()))
+        );
+        assert_eq!(
+            min.clone() + neg.clone(),
+            Err(ExecutionError::Overflow("add", min.clone(), neg.clone()))
+        );
+        assert_eq!(
+            max.clone() - neg.clone(),
+            Err(ExecutionError::Overflow("sub", max.clone(), neg.clone()))
+        );
+        assert_eq!(
+            min.clone() - one.clone(),
+            Err(ExecutionError::Overflow("sub", min.clone(), one.clone()))
+        );
+        assert_eq!((max.clone() - one.clone()).unwrap() + one, Ok(max));
+        assert_eq!((min.clone() - neg.clone()).unwrap() + neg, Ok(min));
+    }
+
+    #[cfg(feature = "datetime")]
+    #[test]
+    fn value_timestamp_arithmetic_checks_nanosecond_boundaries() {
+        let max = Value::Timestamp(crate::Timestamp::new(253_402_300_799, 999_999_999).unwrap());
+        let min = Value::Timestamp(crate::Timestamp::new(-62_135_596_800, 0).unwrap());
+        let one = Value::Duration(crate::Duration::new(0, 1).unwrap());
+        let neg = Value::Duration(crate::Duration::new(0, -1).unwrap());
+        for (timestamp, duration) in [(max.clone(), one.clone()), (min.clone(), neg.clone())] {
+            assert_eq!(
+                timestamp.clone() + duration.clone(),
+                Err(ExecutionError::Overflow(
+                    "add",
+                    timestamp.clone(),
+                    duration.clone()
+                ))
+            );
+            assert_eq!(
+                duration.clone() + timestamp.clone(),
+                Err(ExecutionError::Overflow("add", duration, timestamp))
+            );
+        }
+        assert_eq!(
+            max.clone() - neg.clone(),
+            Err(ExecutionError::Overflow("sub", max.clone(), neg.clone()))
+        );
+        assert_eq!(
+            min.clone() - one.clone(),
+            Err(ExecutionError::Overflow("sub", min.clone(), one.clone()))
+        );
+        assert_eq!((max.clone() - one.clone()).unwrap() + one, Ok(max));
+        assert_eq!((min.clone() - neg.clone()).unwrap() + neg, Ok(min));
     }
 
     /// `map` and `filter` (and a guarded `map`) are recognised as appending to

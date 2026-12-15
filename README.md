@@ -109,15 +109,21 @@ long-running work.
 
 ### Date and time migration
 
-The default `datetime` feature replaces the former `chrono` feature. Timestamp and duration values
-now use `cel::datetime::Timestamp` and `time::Duration` rather than Chrono types. Convert a
-`time::OffsetDateTime` with `.into()`, or parse a `cel::datetime::Timestamp` from RFC 3339 text.
-`CelTimestamp::inner()` and `into_inner()` return the CEL timestamp type; custom function arguments
-and the `cel::Timestamp` and `cel::Duration` serialization wrappers use the new types as well.
+The default `datetime` feature provides `cel::Timestamp` and `cel::Duration`, with private,
+checked protobuf-style seconds and nanoseconds. `Value` variants, custom function arguments,
+`CelTimestamp` and `CelDuration` now use these types instead of Chrono types. Construct them with
+`Timestamp::new(seconds, nanos)` or `Duration::new(seconds, nanos)`; both return a `Result`.
+Timestamps also parse from RFC 3339 strings.
 
-The timestamp wrapper retains leap seconds; its `as_offset_datetime()` represents one as the
-preceding second with the same fractional part. Formatting an offset containing seconds uses UTC,
-because RFC 3339 cannot represent such an offset. Named time zones use the bundled `tzdb`
+The opt-in `chrono` and `time` features provide conversions to and from the respective library
+types. Conversions into CEL values are fallible, and conversion to Chrono duration is fallible.
+`SystemTime` and `std::time::Duration` conversions are fallible: the former depends on platform
+range and precision, and the latter cannot represent negative durations.
+
+Timestamps represent UTC instants; input offsets are not retained, and JSON/string output uses
+`Z` with a trimmed fractional part. A `:60` leap second is normalized to the following second
+with its fractional part; the original spelling is not preserved. Chrono leap-second values
+cannot be converted directly and are rejected. Named time zones use the bundled `tzdb`
 database. Unlike the previous Chrono backend, recurring IANA rules are extrapolated beyond
 the last recorded transition where available. Database versions, offsets and accepted names
 can also differ from Chrono's. For example, `America/New_York` observes summer daylight

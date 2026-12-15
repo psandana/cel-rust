@@ -362,7 +362,7 @@ fn lossy_utf8(bytes: &[u8]) -> String {
 /// `d` in seconds, as Go's `Duration.Seconds()` computes them.
 #[cfg(feature = "datetime")]
 fn seconds(d: &CelDuration) -> f64 {
-    d.whole_seconds() as f64 + f64::from(d.subsec_nanoseconds()) / 1e9
+    d.seconds() as f64 + f64::from(d.nanos()) / 1e9
 }
 
 #[cfg(test)]

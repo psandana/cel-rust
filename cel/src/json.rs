@@ -1,8 +1,8 @@
+#[cfg(feature = "datetime")]
+use crate::Duration;
 use crate::Value;
 use base64::prelude::*;
 use thiserror::Error;
-#[cfg(feature = "datetime")]
-use time::Duration;
 
 #[derive(Debug, Clone, Error)]
 #[error("unable to convert value to json: {0:?}")]
@@ -57,13 +57,10 @@ impl Value {
             Value::Bytes(ref b) => BASE64_STANDARD.encode(b.as_slice()).to_string().into(),
             Value::Null => serde_json::Value::Null,
             #[cfg(feature = "datetime")]
-            Value::Timestamp(ref dt) => dt
-                .to_rfc3339()
-                .ok_or(ConvertToJsonError::Value(self))?
-                .into(),
+            Value::Timestamp(ref dt) => dt.to_string().into(),
             #[cfg(feature = "datetime")]
             Value::Duration(ref v) => serde_json::Value::Number(serde_json::Number::from(
-                i64::try_from(v.whole_nanoseconds())
+                i64::try_from(v.total_nanos())
                     .map_err(|_| ConvertToJsonError::DurationOverflow(v))?,
             )),
             Value::Opaque(ref opaque) => (**opaque).json().unwrap_or(serde_json::Value::Null),
@@ -79,8 +76,6 @@ mod tests {
     use serde_json::json;
     use std::collections::HashMap;
     #[cfg(feature = "datetime")]
-    use time::Duration;
-
     #[test]
     fn test_cel_value_to_json() {
         let mut tests = vec![
@@ -106,7 +101,7 @@ mod tests {
         if true {
             tests.push((
                 json!(1_000_000_000),
-                CelValue::Duration(Duration::seconds(1)),
+                CelValue::Duration(crate::Duration::new(1, 0).unwrap()),
             ));
         }
 
