@@ -40,6 +40,8 @@ jobs:
           cargo test -p cel --verbose
           cargo test -p cel --verbose --features json
           cargo test -p cel --verbose --features regex
+          cargo test -p cel --verbose --no-default-features
+          cargo test -p cel --verbose --no-default-features --features timezone
           cargo test -p cel --verbose --features datetime
           cargo test -p cel --verbose --features chrono,time
   conformance:
@@ -90,7 +92,7 @@ jobs:
       - name: Run example-variables
         run: cargo run --bin example-variables --manifest-path example/Cargo.toml
       - name: Run example-functions
-        run: cargo run --bin example-functions --manifest-path example/Cargo.toml --features datetime
+        run: cargo run --bin example-functions --manifest-path example/Cargo.toml --features timezone
       - name: Run example-threads
         run: cargo run --bin example-threads --manifest-path example/Cargo.toml
       - name: Run example-serde

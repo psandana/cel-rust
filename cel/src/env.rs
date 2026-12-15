@@ -146,7 +146,6 @@ impl Env {
             types::type_val::stdlib(&mut self);
             types::uint::stdlib(&mut self);
 
-            #[cfg(feature = "datetime")]
             {
                 types::duration::stdlib(&mut self);
                 types::timestamp::stdlib(&mut self);
@@ -996,9 +995,7 @@ mod tests {
             "string",
             "type",
             "uint",
-            #[cfg(feature = "datetime")]
             "google.protobuf.Duration",
-            #[cfg(feature = "datetime")]
             "google.protobuf.Timestamp",
         ];
         let stdlib = Env::stdlib();
@@ -1676,6 +1673,7 @@ mod tests {
     fn nothing_declared_by_this_crate_overlaps() {
         let mut env = Env::stdlib().with_optional_support(true);
         env.add_extension(crate::extensions::bindings).unwrap();
+        #[cfg(feature = "ext_encoders")]
         env.add_extension(crate::extensions::encoders).unwrap();
         env.add_extension(crate::extensions::lists).unwrap();
         env.add_extension(crate::extensions::math).unwrap();

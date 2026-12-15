@@ -250,18 +250,29 @@ fn in_time_zone(
     let err = |e: &dyn std::fmt::Display| ExecutionError::function_error("timezone", e);
     let dt = this.inner().as_time();
     let Some((hours, minutes)) = tz.split_once(':') else {
-        let tz = if tz.is_empty() { "UTC" } else { tz };
-        let zone = tzdb::tz_by_name(tz)
-            .filter(|_| tzdb::normalize_name(tz) == Some(tz))
-            .ok_or_else(|| err(&format!("unknown time zone {tz}")))?;
-        let offset = zone
-            .find_local_time_type(dt.unix_timestamp())
-            .map_err(|e| err(&e))?
-            .ut_offset();
-        let offset = UtcOffset::from_whole_seconds(offset).map_err(|e| err(&e))?;
-        return dt
-            .checked_to_offset(offset)
-            .ok_or_else(|| err(&"timestamp out of range"));
+        if tz.is_empty() || tz == "UTC" {
+            return dt
+                .checked_to_offset(UtcOffset::UTC)
+                .ok_or_else(|| err(&"timestamp out of range"));
+        }
+        #[cfg(feature = "timezone")]
+        {
+            let zone = tzdb::tz_by_name(tz)
+                .filter(|_| tzdb::normalize_name(tz) == Some(tz))
+                .ok_or_else(|| err(&format!("unknown time zone {tz}")))?;
+            let offset = zone
+                .find_local_time_type(dt.unix_timestamp())
+                .map_err(|e| err(&e))?
+                .ut_offset();
+            let offset = UtcOffset::from_whole_seconds(offset).map_err(|e| err(&e))?;
+            return dt
+                .checked_to_offset(offset)
+                .ok_or_else(|| err(&"timestamp out of range"));
+        }
+        #[cfg(not(feature = "timezone"))]
+        return Err(err(&format!(
+            "named time zone support requires the `timezone` feature: {tz}"
+        )));
     };
     let hr: i32 = hours.parse().map_err(|e| err(&e))?;
     let min: i32 = minutes.parse().map_err(|e| err(&e))?;
@@ -473,6 +484,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "timezone")]
     #[test]
     fn timestamp_named_zone_observes_dst_and_rejects_unknown_zone() {
         assert_eq!(
@@ -487,6 +499,15 @@ mod tests {
         assert!(eval("timestamp(0).getHours('america/new_york')").is_err());
     }
 
+    #[cfg(not(feature = "timezone"))]
+    #[test]
+    fn timestamp_without_timezone_feature_keeps_utc_and_fixed_offsets() {
+        assert_eq!(eval("timestamp(0).getHours('')"), Ok(0.into()));
+        assert_eq!(eval("timestamp(0).getHours('+01:00')"), Ok(1.into()));
+        assert!(eval("timestamp(0).getHours('America/New_York')").is_err());
+    }
+
+    #[cfg(feature = "timezone")]
     #[test]
     fn timestamp_named_zones_include_recent_iana_names() {
         assert_eq!(
@@ -500,6 +521,7 @@ mod tests {
         assert!(eval("timestamp(0).getHours('Factory')").is_ok());
     }
 
+    #[cfg(feature = "timezone")]
     #[test]
     fn timestamp_named_zone_extrapolates_future_dst() {
         assert_eq!(
@@ -512,6 +534,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "timezone")]
     #[test]
     fn bundled_time_zones_support_cel_timestamp_endpoints() {
         use super::{in_time_zone, Timestamp};

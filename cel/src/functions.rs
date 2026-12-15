@@ -144,11 +144,6 @@ mod tests {
         );
     }
 
-    #[cfg(feature = "datetime")]
-    fn assert_time_error(input: &(&str, &str, &str)) {
-        assert_error(input);
-    }
-
     #[test]
     fn test_size() {
         [
@@ -324,7 +319,6 @@ mod tests {
         .for_each(assert_script);
     }
 
-    #[cfg(feature = "datetime")]
     #[test]
     fn test_timestamp() {
         [(
@@ -432,10 +426,6 @@ mod tests {
                 "timestamp('2023-01-01T05:30:00Z').getFullYear('-08:00') == 2022",
             ),
             (
-                "timestamp getMonth tz",
-                "timestamp('2023-01-01T05:30:00Z').getMonth('America/Los_Angeles') == 11",
-            ),
-            (
                 "timestamp getDayOfYear tz",
                 "timestamp('2023-01-01T05:30:00Z').getDayOfYear('-08:00') == 364",
             ),
@@ -454,10 +444,6 @@ mod tests {
             (
                 "timestamp getHours tz",
                 "timestamp('2023-05-28T23:00:00Z').getHours('05:30') == 4",
-            ),
-            (
-                "timestamp getMinutes tz",
-                "timestamp('2023-05-28T23:00:00Z').getMinutes('Asia/Kolkata') == 30",
             ),
             (
                 "timestamp getSeconds tz",
@@ -480,11 +466,6 @@ mod tests {
         .for_each(assert_script);
 
         [
-            (
-                "timestamp tz unknown name",
-                "timestamp('2023-05-28T00:00:00Z').getHours('Mars/Base')",
-                "Error executing function 'timezone': unknown time zone Mars/Base",
-            ),
             (
                 "timestamp tz offset hours out of range",
                 "timestamp('2023-05-28T00:00:00Z').getHours('24:00')",
@@ -547,10 +528,32 @@ mod tests {
             ),
         ]
         .iter()
-        .for_each(assert_time_error)
+        .for_each(assert_error)
     }
 
-    #[cfg(feature = "datetime")]
+    #[cfg(feature = "timezone")]
+    #[test]
+    fn test_timestamp_named_zone() {
+        [
+            (
+                "timestamp getMonth tz",
+                "timestamp('2023-01-01T05:30:00Z').getMonth('America/Los_Angeles') == 11",
+            ),
+            (
+                "timestamp getMinutes tz",
+                "timestamp('2023-05-28T23:00:00Z').getMinutes('Asia/Kolkata') == 30",
+            ),
+        ]
+        .iter()
+        .for_each(assert_script);
+
+        assert_error(&(
+            "timestamp tz unknown name",
+            "timestamp('2023-05-28T00:00:00Z').getHours('Mars/Base')",
+            "Error executing function 'timezone': unknown time zone Mars/Base",
+        ));
+    }
+
     #[test]
     fn test_duration() {
         [
@@ -673,10 +676,9 @@ mod tests {
             ),
         ]
         .iter()
-        .for_each(assert_time_error);
+        .for_each(assert_error);
     }
 
-    #[cfg(feature = "datetime")]
     #[test]
     fn test_timestamp_variable() {
         let mut context = Context::default();
@@ -690,7 +692,6 @@ mod tests {
         assert_eq!(result, true.into());
     }
 
-    #[cfg(feature = "datetime")]
     #[test]
     fn test_datetime_string() {
         [

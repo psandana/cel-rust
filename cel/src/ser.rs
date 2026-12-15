@@ -11,16 +11,13 @@ use serde::{
 use std::{collections::HashMap, fmt::Display, iter::FromIterator, sync::Arc};
 use thiserror::Error;
 
-#[cfg(feature = "datetime")]
 use serde::ser::SerializeStruct;
 
 pub struct Serializer;
 pub struct KeySerializer;
 
-#[cfg(feature = "datetime")]
 use crate::{Duration, Timestamp};
 
-#[cfg(feature = "datetime")]
 impl Duration {
     // Since serde can't natively represent durations, we serialize a special
     // newtype to indicate we want to rebuild the duration in the result, while
@@ -31,7 +28,6 @@ impl Duration {
     const NANOS_FIELD: &str = "nanos";
 }
 
-#[cfg(feature = "datetime")]
 impl ser::Serialize for Duration {
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
     where
@@ -53,7 +49,6 @@ impl ser::Serialize for Duration {
     }
 }
 
-#[cfg(feature = "datetime")]
 impl Timestamp {
     // Since serde can't natively represent timestamps, we serialize a special
     // newtype to indicate we want to rebuild the timestamp in the result,
@@ -61,7 +56,6 @@ impl Timestamp {
     const NAME: &str = "$__cel_private_Timestamp";
 }
 
-#[cfg(feature = "datetime")]
 impl ser::Serialize for Timestamp {
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
     where
@@ -206,9 +200,7 @@ impl ser::Serializer for Serializer {
         T: ?Sized + Serialize,
     {
         match name {
-            #[cfg(feature = "datetime")]
             Duration::NAME => value.serialize(TimeSerializer::Duration),
-            #[cfg(feature = "datetime")]
             Timestamp::NAME => value.serialize(TimeSerializer::Timestamp),
             _ => value.serialize(self),
         }
@@ -302,7 +294,6 @@ pub struct SerializeStructVariant {
     map: HashMap<Key, Value>,
 }
 
-#[cfg(feature = "datetime")]
 #[derive(Debug, Default)]
 struct SerializeTimestamp {
     secs: i64,
@@ -443,7 +434,6 @@ impl ser::SerializeStructVariant for SerializeStructVariant {
     }
 }
 
-#[cfg(feature = "datetime")]
 impl ser::SerializeStruct for SerializeTimestamp {
     type Ok = Value;
     type Error = SerializationError;
@@ -680,14 +670,12 @@ impl ser::Serializer for KeySerializer {
     }
 }
 
-#[cfg(feature = "datetime")]
 #[derive(Debug)]
 enum TimeSerializer {
     Duration,
     Timestamp,
 }
 
-#[cfg(feature = "datetime")]
 impl ser::Serializer for TimeSerializer {
     type Ok = Value;
     type Error = SerializationError;
@@ -870,7 +858,6 @@ impl ser::Serializer for TimeSerializer {
 
 #[cfg(test)]
 mod tests {
-    #[cfg(feature = "datetime")]
     use super::{Duration, Timestamp};
     use crate::{objects::Key, to_value, Value};
     use crate::{Context, Program};
@@ -1115,14 +1102,12 @@ mod tests {
         assert_eq!(map, expected)
     }
 
-    #[cfg(feature = "datetime")]
     #[derive(Serialize)]
     struct TestTimeTypes {
         dur: Duration,
         ts: Timestamp,
     }
 
-    #[cfg(feature = "datetime")]
     #[test]
     fn temporal_values_serialize_into_cel_values() {
         let duration = Duration::new(-1, -527_000_000).unwrap();
@@ -1146,7 +1131,7 @@ mod tests {
         );
     }
 
-    #[cfg(all(feature = "datetime", feature = "json"))]
+    #[cfg(feature = "json")]
     #[test]
     fn temporal_values_serialize_to_json_in_utc() {
         let value = TestTimeTypes {

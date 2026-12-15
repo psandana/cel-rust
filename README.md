@@ -109,14 +109,16 @@ long-running work.
 
 ### Date and time migration
 
-The default `datetime` feature provides `cel::Timestamp` and `cel::Duration`, with private,
-checked protobuf-style seconds and nanoseconds. `Value` variants, custom function arguments,
-`CelTimestamp` and `CelDuration` now use these types instead of Chrono types. Construct them with
+`cel::Timestamp` and `cel::Duration` are always available, with private, checked protobuf-style
+seconds and nanoseconds. `Value` variants, custom function arguments, `CelTimestamp` and
+`CelDuration` use these types rather than Chrono types. Construct them with
 `Timestamp::new(seconds, nanos)` or `Duration::new(seconds, nanos)`; both return a `Result`.
-Timestamps also parse from RFC 3339 strings.
+Timestamp parsing and UTC date/time accessors are also available without a Cargo feature.
 
-The opt-in `chrono` and `time` features provide conversions to and from the respective library
-types. Conversions into CEL values are fallible, and conversion to Chrono duration is fallible.
+The default `timezone` feature enables named IANA time zones; without it, UTC and numeric offsets
+remain supported. The old `datetime` feature is retained as an alias for `timezone`. The opt-in
+`chrono` and `time` features provide conversions to and from the respective library types.
+Conversions into CEL values are fallible, and conversion to Chrono duration is fallible.
 `SystemTime` and `std::time::Duration` conversions are fallible: the former depends on platform
 range and precision, and the latter cannot represent negative durations.
 

@@ -1,5 +1,4 @@
 use crate::common::types::{CelBool, CelBytes, CelDouble, CelInt, CelNull, CelString, CelUInt};
-#[cfg(feature = "datetime")]
 use crate::common::types::{CelDuration, CelTimestamp};
 use crate::common::value::{CowVal, FromVal as DowncastFrom, Val};
 use crate::macros::{impl_conversions, impl_handler};
@@ -18,7 +17,6 @@ impl_conversions!(
     bool => Value::Bool as CelBool,
 );
 
-#[cfg(feature = "datetime")]
 impl_conversions!(
     crate::Duration => Value::Duration as CelDuration,
     crate::Timestamp => Value::Timestamp as CelTimestamp,
@@ -112,14 +110,12 @@ impl FromVal for Arc<Vec<u8>> {
     }
 }
 
-#[cfg(feature = "datetime")]
 impl FromVal for crate::Duration {
     fn from_val(value: &dyn Val) -> Result<Self, ExecutionError> {
         Ok(*downcast_or_unexpected::<CelDuration>(value, "cel::Duration")?.inner())
     }
 }
 
-#[cfg(feature = "datetime")]
 impl FromVal for crate::Timestamp {
     fn from_val(value: &dyn Val) -> Result<Self, ExecutionError> {
         Ok(*downcast_or_unexpected::<CelTimestamp>(value, "cel::Timestamp")?.inner())

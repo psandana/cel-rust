@@ -538,9 +538,7 @@ pub enum Value {
     String(Arc<String>),
     Bytes(Arc<Vec<u8>>),
     Bool(bool),
-    #[cfg(feature = "datetime")]
     Duration(crate::Duration),
-    #[cfg(feature = "datetime")]
     Timestamp(crate::Timestamp),
     Opaque(Arc<dyn Opaque>),
     Struct(Arc<CelStruct<'static>>),
@@ -559,9 +557,7 @@ impl Debug for Value {
             Value::String(s) => write!(f, "String({:?})", s),
             Value::Bytes(b) => write!(f, "Bytes({:?})", b),
             Value::Bool(b) => write!(f, "Bool({:?})", b),
-            #[cfg(feature = "datetime")]
             Value::Duration(d) => write!(f, "Duration({:?})", d),
-            #[cfg(feature = "datetime")]
             Value::Timestamp(t) => write!(f, "Timestamp({:?})", t),
             Value::Opaque(o) => write!(f, "Opaque<{}>({:?})", o.runtime_type_name(), o.as_debug()),
             Value::Null => write!(f, "Null"),
@@ -622,9 +618,7 @@ impl Value {
             Value::Bytes(_) => ValueType::Bytes,
             Value::Bool(_) => ValueType::Bool,
             Value::Opaque(_) => ValueType::Opaque,
-            #[cfg(feature = "datetime")]
             Value::Duration(_) => ValueType::Duration,
-            #[cfg(feature = "datetime")]
             Value::Timestamp(_) => ValueType::Timestamp,
             Value::Null => ValueType::Null,
             Value::Struct(_) => ValueType::Struct,
@@ -641,7 +635,6 @@ impl Value {
             Value::String(v) => v.is_empty(),
             Value::Bytes(v) => v.is_empty(),
             Value::Bool(false) => true,
-            #[cfg(feature = "datetime")]
             Value::Duration(v) => v.seconds() == 0 && v.nanos() == 0,
             Value::Null => true,
             _ => false,
@@ -675,9 +668,7 @@ impl PartialEq for Value {
             (Value::Bytes(a), Value::Bytes(b)) => a == b,
             (Value::Bool(a), Value::Bool(b)) => a == b,
             (Value::Null, Value::Null) => true,
-            #[cfg(feature = "datetime")]
             (Value::Duration(a), Value::Duration(b)) => a == b,
-            #[cfg(feature = "datetime")]
             (Value::Timestamp(a), Value::Timestamp(b)) => a == b,
             // Allow different numeric types to be compared without explicit casting.
             (Value::Int(a), Value::UInt(b)) => a
@@ -713,9 +704,7 @@ impl PartialOrd for Value {
             (Value::Bytes(a), Value::Bytes(b)) => Some(a.cmp(b)),
             (Value::Bool(a), Value::Bool(b)) => Some(a.cmp(b)),
             (Value::Null, Value::Null) => Some(Ordering::Equal),
-            #[cfg(feature = "datetime")]
             (Value::Duration(a), Value::Duration(b)) => Some(a.cmp(b)),
-            #[cfg(feature = "datetime")]
             (Value::Timestamp(a), Value::Timestamp(b)) => Some(a.cmp(b)),
             // Allow different numeric types to be compared without explicit casting.
             (Value::Int(a), Value::UInt(b)) => Some(
@@ -876,9 +865,7 @@ impl<'b, 'v> TryFrom<&'b (dyn Val + 'v)> for Value {
             Kind::Bytes => Ok(Value::Bytes(Arc::new(
                 built_in::<CelBytes>(v)?.inner().to_vec(),
             ))),
-            #[cfg(feature = "datetime")]
             Kind::Duration => Ok(Value::Duration(*built_in::<CelDuration>(v)?.inner())),
-            #[cfg(feature = "datetime")]
             Kind::Timestamp => Ok(Value::Timestamp(*built_in::<CelTimestamp>(v)?.inner())),
             Kind::List => {
                 let list = built_in::<CelList>(v)?.inner();
@@ -935,9 +922,7 @@ impl TryFrom<Value> for Box<dyn Val> {
             Value::String(s) => Ok(Box::new(CelString::from(Arc::unwrap_or_clone(s)))),
             Value::Null => Ok(Box::new(CelNull)),
             Value::Bytes(b) => Ok(Box::new(CelBytes::from(b.as_slice().to_vec()))),
-            #[cfg(feature = "datetime")]
             Value::Duration(d) => Ok(Box::new(CelDuration::from(d))),
-            #[cfg(feature = "datetime")]
             Value::Timestamp(ts) => Ok(Box::new(CelTimestamp::from(ts))),
             Value::List(l) => {
                 let result: Result<Vec<Box<dyn Val>>, ExecutionError> =
@@ -2456,14 +2441,11 @@ impl ops::Add<Value> for Value {
                 Arc::make_mut(&mut l).push_str(&r);
                 Ok(Value::String(l))
             }
-            #[cfg(feature = "datetime")]
             (Value::Duration(l), Value::Duration(r)) => l
                 .checked_add(r)
                 .ok_or_else(|| ExecutionError::Overflow("add", l.into(), r.into()))
                 .map(Value::Duration),
-            #[cfg(feature = "datetime")]
             (Value::Timestamp(l), Value::Duration(r)) => checked_op(TsOp::Add, &l, &r),
-            #[cfg(feature = "datetime")]
             (Value::Duration(l), Value::Timestamp(r)) => {
                 checked_op(TsOp::Add, &r, &l).map_err(|error| match error {
                     ExecutionError::Overflow(op, ts, duration) => {
@@ -2497,14 +2479,11 @@ impl ops::Sub<Value> for Value {
 
             (Value::Float(l), Value::Float(r)) => Value::Float(l - r).into(),
 
-            #[cfg(feature = "datetime")]
             (Value::Duration(l), Value::Duration(r)) => l
                 .checked_sub(r)
                 .ok_or_else(|| ExecutionError::Overflow("sub", l.into(), r.into()))
                 .map(Value::Duration),
-            #[cfg(feature = "datetime")]
             (Value::Timestamp(l), Value::Duration(r)) => checked_op(TsOp::Sub, &l, &r),
-            #[cfg(feature = "datetime")]
             (Value::Timestamp(l), Value::Timestamp(r)) => {
                 let result = l
                     .duration_since(r)
@@ -2603,13 +2582,11 @@ impl ops::Rem<Value> for Value {
 
 /// Op represents a binary arithmetic operation supported on a timestamp
 ///
-#[cfg(feature = "datetime")]
 enum TsOp {
     Add,
     Sub,
 }
 
-#[cfg(feature = "datetime")]
 impl TsOp {
     fn str(&self) -> &'static str {
         match self {
@@ -2622,7 +2599,6 @@ impl TsOp {
 /// Performs a checked arithmetic operation [`TsOp`] on a timestamp and a duration and ensures that
 /// the resulting timestamp does not overflow the data type internal limits, as well as the timestamp
 /// limits defined in the cel-spec.
-#[cfg(feature = "datetime")]
 fn checked_op(op: TsOp, lhs: &crate::Timestamp, rhs: &crate::Duration) -> ResolveResult {
     // Add lhs and rhs together, checking for data type overflow
     let result = match op {
@@ -2847,7 +2823,6 @@ mod tests {
         assert_eq!(program.execute(&ctx), Ok(true.into()));
     }
 
-    #[cfg(feature = "datetime")]
     #[test]
     fn test_datetime_args_extract_correctly() {
         fn check(d: crate::Duration, t: crate::Timestamp) -> bool {
@@ -2862,7 +2837,6 @@ mod tests {
         assert_eq!(program.execute(&ctx), Ok(true.into()));
     }
 
-    #[cfg(feature = "datetime")]
     #[test]
     fn value_duration_arithmetic_checks_nanosecond_boundaries() {
         let max = Value::Duration(crate::Duration::new(315_576_000_000, 999_999_999).unwrap());
@@ -2889,7 +2863,6 @@ mod tests {
         assert_eq!((min.clone() - neg.clone()).unwrap() + neg, Ok(min));
     }
 
-    #[cfg(feature = "datetime")]
     #[test]
     fn value_timestamp_arithmetic_checks_nanosecond_boundaries() {
         let max = Value::Timestamp(crate::Timestamp::new(253_402_300_799, 999_999_999).unwrap());
@@ -4593,7 +4566,6 @@ mod tests {
             );
         }
 
-        #[cfg(feature = "datetime")]
         #[test]
         fn well_known_types_resolve() {
             let context = Context::default();

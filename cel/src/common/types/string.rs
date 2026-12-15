@@ -1,6 +1,5 @@
 use crate::common::traits::{Adder, Comparer, Sizer, Zeroer};
 use crate::common::types::{CelBool, CelBytes, CelDouble, CelInt, CelUInt, Type};
-#[cfg(feature = "datetime")]
 use crate::common::types::{CelDuration, CelTimestamp};
 use crate::common::value::{Builtin, BuiltinRef, CowVal, Val};
 use crate::ExecutionError;
@@ -283,12 +282,10 @@ fn string_from_bytes(this: &CelBytes<'_>) -> Result<String<'static>, ExecutionEr
         })
 }
 
-#[cfg(feature = "datetime")]
 fn string_from_timestamp(this: &CelTimestamp) -> Result<String<'static>, ExecutionError> {
     this.to_rfc3339_nano().map(String::from)
 }
 
-#[cfg(feature = "datetime")]
 fn string_from_duration(this: &CelDuration) -> String<'static> {
     String::from(crate::duration::format_duration_seconds(
         &this.inner().as_time(),
@@ -322,7 +319,6 @@ pub(crate) fn stdlib(env: &mut crate::Env) {
         name = "string", id = "bytes_to_string")
     .expect("Must be unique id");
 
-    #[cfg(feature = "datetime")]
     {
         crate::add_overload!(env, fn string_from_timestamp: (CelTimestamp) -> Result<String>,
             name = "string", id = "timestamp_to_string")

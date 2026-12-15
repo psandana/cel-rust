@@ -46,11 +46,8 @@ mod resolvers;
 pub mod runtime;
 pub use runtime::{Deadline, Interrupt, RuntimeOptions};
 
-#[cfg(feature = "datetime")]
 mod duration;
-#[cfg(feature = "datetime")]
 mod temporal;
-#[cfg(feature = "datetime")]
 pub use temporal::{Duration, RangeError, Timestamp, TimestampParseError};
 
 pub use env::Env;

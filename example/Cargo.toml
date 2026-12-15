@@ -7,7 +7,8 @@ rust-version.workspace = true
 [features]
 axum = ["dep:axum", "dep:tokio", "dep:thiserror"]
 json = ["dep:serde_json", "cel/json"]
-datetime = ["cel/datetime"]
+datetime = ["timezone"]
+timezone = ["cel/timezone"]
 anyhow = ["dep:anyhow"]
 
 [dependencies]
@@ -40,7 +41,7 @@ path = "src/variables.rs"
 [[bin]]
 name = "example-functions"
 path = "src/functions.rs"
-required-features = ["datetime"]
+required-features = ["timezone"]
 
 [[bin]]
 name = "example-threads"
